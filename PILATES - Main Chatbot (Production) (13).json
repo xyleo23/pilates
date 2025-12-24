@@ -147,7 +147,7 @@
           "parameters": [
             {
               "name": "service_ids[]",
-              "value": "26105801"
+              "value": "={{ $fromAI('service_id', '25752078', 'string') }}"
             }
           ]
         },
@@ -189,7 +189,7 @@
     },
     {
       "parameters": {
-        "toolDescription": "Этот инструмент создаёт платёж в ЮKassa.\nВозвращает поле data.confirmation.confirmation_url (URL оплаты).\nПосле вызова инструмента ты должен написать пользователю:\n\"Оплатите занятие по ссылке: <URL>. После оплаты запись создастся автоматически.\"\nВместо <URL> всегда подставляй confirmation.confirmation_url из результата инструмента.\nНикогда не используй https://payment.url или другие заглушки.\n",
+        "toolDescription": "Этот инструмент создаёт платёж в ЮKassa.\nВозвращает поле confirmation.confirmation_url (URL оплаты) в корне ответа.\nПосле вызова инструмента ты должен написать пользователю:\n\"Оплатите занятие по ссылке: <URL>. После оплаты запись создастся автоматически.\"\nВместо <URL> всегда подставляй confirmation.confirmation_url из результата инструмента.\nНикогда не используй https://payment.url или другие заглушки.\n",
         "method": "POST",
         "url": "https://api.yookassa.ru/v3/payments",
         "authentication": "genericCredentialType",
@@ -199,7 +199,7 @@
           "parameters": [
             {
               "name": "Idempotence-Key",
-              "value": "={{ $execution.id }}_{{ $runIndex }}"
+              "value": "={{ $now.toMillis() }}_{{ $json.sessionId || $json.chatId || 'default' }}"
             },
             {
               "name": "Content-Type",
