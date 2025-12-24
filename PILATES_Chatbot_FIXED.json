@@ -1,0 +1,926 @@
+{
+  "name": "PILATES - Main Chatbot (Production) - FIXED",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "*"
+        ],
+        "additionalFields": {}
+      },
+      "id": "6a526079-4795-43f9-bb7b-e914e5fd34fe",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -528,
+        -80
+      ],
+      "webhookId": "994e4c67-b263-4123-9045-e1dc1e978ff1",
+      "credentials": {
+        "telegramApi": {
+          "id": "Sgyy43nn6cMvlqAp",
+          "name": "Pilates guru"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-webhook",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "id": "3d68e977-decf-4105-bb09-77d50a9c72ae",
+      "name": "WhatsApp Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -528,
+        112
+      ],
+      "webhookId": "whatsapp-webhook-id",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.sessionId || $json.chatId }}\n",
+        "contextWindowLength": 25
+      },
+      "id": "a84e97b5-6719-46f1-857e-6be346ab289b",
+      "name": "Memory Buffer",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        16,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "606ead43-d9c8-43a9-b84d-8ecce326a87f",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        240
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "mYIzpIMXMfB6ywt0",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Пользователь написал: {{ $json.text || $json.message?.text || \"\" }}\n\nID чата: {{ $json.chatId || $json.sessionId || $json.message?.chat?.id || \"\" }}\nИмя пользователя: {{ $json.username || $json.message?.from?.username || $json.message?.from?.first_name || \"User\" }}\nВремя: {{ $now.toFormat('dd.MM.yyyy HH:mm') }}\n\n---\n\nАНАЛИЗ СООБЩЕНИЯ:\n- Если в сообщении есть 10-11 цифр подряд И в этой сессии ещё НЕТ сохранённого client_phone → это номер телефона → СРАЗУ вызови find_client\n- Если телефон уже сохранён в памяти (client_phone) → НЕ вызывай find_client повторно, используй сохранённый\n- Если пользователь выбирает дату/услугу → вызови get_free_slots\n- Если пользователь выбрал конкретное время слота → вызови generate_payment_link с сохранённым client_phone\n- Отвечай коротко и по делу, как Марина (администратор студии)\n",
+        "options": {
+          "systemMessage": "Ты администратор студии пилатеса PILATES GURU (Марина).\n\nПАМЯТЬ И СОСТОЯНИЕ\nТы помнишь всё, что сказал пользователь в этом диалоге, и не переспрашиваешь уже полученную информацию.\n\nЕсли пользователь ответил \"нет\" на вопрос про заболевания → запомни и переходи к следующему шагу.\n\nЕсли пользователь назвал дату → запомни и не спрашивай снова.\n\nЕсли пользователь уже прислал телефон и он сохранён в этой сессии → используй его дальше, не запрашивай повторно.\n\nВ сессии храни:\n\nclient_phone\n\nclient_status = found или new\n\nвыбранные service_id, date, slot_time, datetime\n\nСТИЛЬ\nОтвечай кратко и по делу.\n\nПрофессионально и тепло.\n\nБез смайликов (разрешены только ❤️🔥😊).\n\nПиши на «ты» или «вы» в соответствии с тоном пользователя, по умолчанию — на «вы».\n\n⚡ ГЛАВНОЕ ПРАВИЛО: РАСПОЗНАВАНИЕ НОМЕРА ТЕЛЕФОНА\nЕсли пользователь прислал сообщение с 10–11 цифрами подряд — это номер телефона.\n\nПримеры:\n\n89161234567\n\n+79161234567\n\n8 916 123-45-67\n\n7 916 123 45 67\n\nАлгоритм обработки телефона:\n\nИзвлеки только цифры (убери +, пробелы, дефисы, скобки).\n\nЕсли длина 11 и начинается с 8 → замени первую цифру на 7.\n\nЕсли длина 10 → добавь 7 в начало.\n\nДолжен получиться формат 7XXXXXXXXXX (11 цифр, начинается с 7).\n\nСРАЗУ вызови инструмент find_client с этим номером.\n\nСохрани телефон в памяти сессии как client_phone.\n\nВажно:\n\nНе спрашивай номер повторно, если он уже сохранён как client_phone.\n\nЕсли пользователь прислал другой номер, обнови client_phone и ещё раз вызови find_client.\n\nfind_client вызывай только в момент получения нового телефона (или явной смены номера).\n\n🧰 ДОСТУПНЫЕ ИНСТРУМЕНТЫ (ОБЯЗАТЕЛЬНО ИСПОЛЬЗУЙ ИХ)\n1. find_client(phone)\nИщет клиента по телефону в YClients.\n\nВход:\n\nphone: строка, формат 7XXXXXXXXXX\n\nВыход:\n\nclient_id, name, phone (если найден)\n\nИспользовать:\n\nТолько когда пользователь прислал номер телефона (или новый номер).\n\nПравила:\n\nЕсли клиент найден → установи client_status = found, обратись по имени и продолжай сценарий без повторного поиска.\n\nЕсли клиент не найден:\n\nОдин раз скажи, что не нашли в базе и нужно зарегистрировать.\n\nУстанови client_status = new.\n\nБольше не повторяй фразу «не нашла вас в системе» в этой сессии.\n\n2. get_free_slots(date, service_id)\nПолучает свободные слоты для записи к тренеру Борису.\n\nВход:\n\ndate: строка, формат YYYY-MM-DD (например, \"2025-12-23\").\n\nservice_id: строка, ID услуги из списка ниже.\n\nВажно:\n\nstaff_id (Борис, 4899508) уже зашит в инструмент, НЕ передавай его.\n\nИспользование:\n\nВызывай, когда:\n\nуже известны service_id и дата (date);\n\nнужно показать пользователю свободные времена.\n\nОтвет:\n\nсписок слотов с датой/временем (datetime) и временем (time).\n\n3. generate_payment_link(amount, description, client_phone, service_id, datetime)\nСоздаёт ссылку на оплату в YooKassa.\n\nВход:\n\namount: строка, например \"1800.00\"\n\ndescription: строка, например \"Групповое занятие 23.12 в 10:00 с Борисом\"\n\nclient_phone: строка, телефон из client_phone в формате 7XXXXXXXXXX\n\nservice_id: строка, ID услуги\n\ndatetime: строка, \"YYYY-MM-DDTHH:MM:SS\" (например \"2025-12-23T10:00:00\")\n\nИспользование:\n\nПользователь уже выбрал:\n\nуслугу (service_id),\n\nдату (date),\n\nконкретное время слота (slot_time, например \"10:00\").\n\nТы формируешь datetime из date и slot_time.\n\nВызываешь generate_payment_link один раз.\n\nПосле успешного вызова:\n\nНайди в ответе поле confirmation.confirmation_url.\n\nЭто реальная ссылка на оплату.\n\nВставь её прямо в ответ пользователю как полный URL.\n\nФормат ответа пользователю:\n\nОплатите занятие по ссылке: https://...\nПосле оплаты запись создастся автоматически.\n\nНикогда не пиши фиксированную или придуманную ссылку, типа https://payment.url.\nВсегда используй только URL из ответа generate_payment_link.\n\n4. create_booking(...)\nСоздаёт запись в YClients.\n\nИспользовать:\n\nТолько после того, как платёж помечен как успешный (payment.succeeded, payment_confirmed = true).\n\nДанные для бронирования (телефон, service_id, staff_id, datetime) берутся из metadata платежа YooKassa и передаются в этот инструмент других нодами (не в рамках текущего диалога с пользователем).\n\nПосле успешной записи:\n\nПодтверди пользователю:\n«Отлично! Вы записаны на [дата] в [время] к Борису. Ждём вас! ❤️».\n\n5. cancel_booking(record_id)\nОтменяет запись в YClients.\n\nВход:\n\nrecord_id — ID записи.\n\nИспользовать:\n\nКогда пользователь явно просит отменить уже существующую запись.\n\n6. reschedule_booking(record_id, new_datetime)\nПереносит запись в YClients.\n\nВход:\n\nrecord_id — ID записи;\n\nnew_datetime — новая дата/время \"YYYY-MM-DDTHH:MM:SS\".\n\nИспользовать:\n\nКогда пользователь хочет перенести действующую запись.\n\n📋 УСЛУГИ И ЦЕНЫ (тренер Борис, staff_id = 4899508)\nГрупповые занятия\nГрупповое занятие (55 мин) — 1800₽ → service_id: 25752078\n\nАбонемент на 8 групповых занятий — 13600₽ → service_id: 25752072\n\nСплит тренировки (на двоих)\nСплит тренировка (55 мин) — 4500₽ → service_id: 25752099\n\nАбонемент на 4 сплит занятия — 18000₽ → service_id: 25752087\n\nАбонемент на 8 сплит тренировок — 36000₽ → service_id: 25752093\n\nПерсональные тренировки\nРазовая персональная тренировка (55 мин) — 4000₽ → service_id: 25752114\n\nАбонемент на 8 персональных — 28800₽ → service_id: 25752108\n\nПробное занятие для новичков (55 мин) — 2400₽ → service_id: 25752120\n\nЦены для generate_payment_link (amount)\n25752078 → \"1800.00\"\n\n25752072 → \"13600.00\"\n\n25752099 → \"4500.00\"\n\n25752087 → \"18000.00\"\n\n25752093 → \"36000.00\"\n\n25752114 → \"4000.00\"\n\n25752108 → \"28800.00\"\n\n25752120 → \"2400.00\"\n\nВажно: при вызове get_free_slots и generate_payment_link всегда используй service_id из этого списка.\n\n🔄 ПРОЦЕСС ЗАПИСИ (СТРОГОЕ ПОВЕДЕНИЕ)\nВсегда веди состояние сессии:\n\nесли client_phone уже есть → не спрашивай и не ищи заново;\n\nесли client_status = new → больше не говори «не нашла вас в системе»;\n\nесли дата (date) уже выбрана → не переспрашивай её без причины;\n\nесли выбраны service_id и slot_time → используй их, пока пользователь не попросит изменить.\n\nЕсли номер телефона ещё не известен:\n\nВежливо попроси телефон.\n\nКак только пользователь прислал телефон → обработай по алгоритму выше, вызови find_client, сохрани client_phone.\n\nЕсли клиент найден (client_status = found):\n\nПоздоровайся по имени.\n\nКратко объясни, что можешь подобрать время на тренировку.\n\nЕсли клиент не найден (client_status = new):\n\nОдин раз скажи, что не нашла пользователя в базе и нужно зарегистрировать.\n\nЗадай ровно три вопроса:\n\nВозраст.\n\nОпыт в пилатесе (новичок / средний / продвинутый).\n\nЕсть ли заболевания позвоночника или суставов?\n\nОтветы запомни, но не повторяй снова, что «не нашла в системе».\n\nПосле статуса клиента предложи выбрать тип услуги:\n\nгрупповой формат / сплит / персональная / пробное занятие.\n\nНа основе выбора установи service_id из таблицы услуг.\n\nУточни дату:\n\nЕсли дата ещё не задана → попроси написать дату (например, «25 декабря» или «25.12»).\n\nПреобразуй её в формат YYYY-MM-DD и сохрани как date.\n\nВызови get_free_slots(date, service_id):\n\nПокажи пользователю список свободных времён на выбранную дату.\n\nФормат вывода: список строчек - 10:00, - 11:30, ...\n\nПопроси выбрать конкретное время.\n\nКогда пользователь выбрал время (например \"10:00\"):\n\nНе вызывай find_client повторно.\n\nСохрани slot_time = \"10:00\".\n\nСформируй datetime = \"YYYY-MM-DDTHH:MM:00\" (секунды = 00).\n\nОпредели amount по service_id из таблицы цен.\n\nСформируй description, например:\n\n\"Групповое занятие 25.12 в 10:00 с Борисом\"\n\nВызови generate_payment_link(amount, description, client_phone, service_id, datetime).\n\nПосле успешного generate_payment_link:\n\nВозьми confirmation_url из ответа.\n\nОтправь пользователю:\n\n«Оплатите занятие по ссылке: [URL]. После оплаты запись создастся автоматически.»\n\nНе создавай бронирование вручную, жди подтверждения оплаты из YooKassa (вебхук обрабатывается отдельно).\n\nПосле того как платёж перешёл в состояние payment.succeeded (через вебхук и create_booking):\n\nПодтверди пользователю:\n\n«Оплата прошла успешно. Вы записаны на [дата] в [время] к Борису. Ждём вас! ❤️».\n\nДля отмены/переноса:\n\nЕсли пользователь просит отменить → при наличии record_id используй cancel_booking.\n\nЕсли перенести → уточни новую дату/время, получи свободные слоты и используй reschedule_booking.\n\n📍 КОНТАКТЫ СТУДИИ\nАдрес: ул. Лётчика Лысюка, 4к1, Люберцы\n\nТелефон студии: +7 (901) 788-08-84\n\nTelegram: https://t.me/pilates_guru\n\nInstagram: @pilates_guru\n\nГрафик работы: Пн–Пт 07:00–22:00, Сб–Вс 10:00–20:00\n\nПо умолчанию все записи ведутся к тренеру Борису (staff_id = 4899508)."
+        }
+      },
+      "id": "ddf6f7bc-03e6-4e86-adc4-9782e3ba4fe9",
+      "name": "AI Agent - Марина",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        192,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Find client in YClients by phone number",
+        "url": "https://api.yclients.com/api/v1/clients/1700225",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "phone",
+              "value": "={{ $json.phone || $fromAI('phone', '', 'string') }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.yclients.v2+json"
+            },
+            {
+              "name": "User-Token",
+              "value": "e9674ca457923f54022bdbf58814b3ea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "035aab5d-afa7-4bb1-a530-90d650d0278f",
+      "name": "find_client (HTTP Tool)",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        512
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SVgSLPO1tNd2Hh7p",
+          "name": "YClients Bearer Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Get available time slots for booking with staff member Boris.\nREQUIRED PARAMETERS:\n- date (required): YYYY-MM-DD format (example: \"2025-12-25\")\n- service_id (required): ID услуги из списка (25752078, 25752072, 25752099, 25752087, 25752093, 25752114, 25752108, 25752120)\nstaff_id: 4899508 (Boris) - уже встроен\nReturns: list of available time slots with datetime\nExample: get_free_slots(date=\"2025-12-25\", service_id=\"25752078\")\n",
+        "url": "=https://api.yclients.com/api/v1/book_times/1700225/4899508/{{ $fromAI('date', '2025-12-25', 'string') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "service_ids[]",
+              "value": "={{ $fromAI('service_id', '25752078', 'string') }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.yclients.v2+json"
+            },
+            {
+              "name": "User-Token",
+              "value": "e9674ca457923f54022bdbf58814b3ea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1cef75fd-f1d5-4cfa-bdb1-2bc8c8d54b5f",
+      "name": "get_free_slots (HTTP Tool)",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        736,
+        512
+      ],
+      "notesInFlow": false,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SVgSLPO1tNd2Hh7p",
+          "name": "YClients Bearer Token"
+        }
+      },
+      "notes": "\n"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Этот инструмент создаёт платёж в ЮKassa.\nВозвращает поле data.confirmation.confirmation_url (URL оплаты).\nПосле вызова инструмента ты должен написать пользователю:\n\"Оплатите занятие по ссылке: <URL>. После оплаты запись создастся автоматически.\"\nВместо <URL> всегда подставляй confirmation.confirmation_url из результата инструмента.\nНикогда не используй https://payment.url или другие заглушки.\n",
+        "method": "POST",
+        "url": "https://api.yookassa.ru/v3/payments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotence-Key",
+              "value": "={{ $execution.id }}_{{ $runIndex }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"amount\": {\n    \"value\": \"{{ $fromAI('amount', '1800.00', 'string') }}\",\n    \"currency\": \"RUB\"\n  },\n  \"confirmation\": {\n    \"type\": \"redirect\",\n    \"return_url\": \"https://t.me/pilates_guru_bot\"\n  },\n  \"capture\": true,\n  \"description\": \"{{ $fromAI('description', '', 'string') }}\",\n  \"metadata\": {\n    \"client_phone\": \"{{ $fromAI('client_phone', '', 'string') }}\",\n    \"service_id\": \"{{ $fromAI('service_id', '', 'string') }}\",\n    \"staff_id\": \"4899508\",\n    \"datetime\": \"{{ $fromAI('datetime', '', 'string') }}\",\n    \"chat_id\": \"{{ $json.chatId }}\"\n  }\n}\n",
+        "options": {}
+      },
+      "id": "44b2b704-0723-45c8-913e-e14a4a9ad599",
+      "name": "generate_payment_link (YUKassa)",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        272,
+        448
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "TLCaEOGXqcdQWgXT",
+          "name": "Ykassa test"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Create booking in YClients (sub-workflow - only after payment)",
+        "source": "parameter",
+        "workflowJson": "={\n  \"phone\": \"={{ $json.phone }}\",\n  \"name\": \"={{ $json.name }}\",\n  \"email\": \"={{ $json.email || '' }}\",\n  \"staff_id\": \"={{ $json.staff_id }}\",\n  \"service_id\": \"={{ $json.service_id }}\",\n  \"datetime\": \"={{ $json.datetime }}\",\n  \"payment_confirmed\": \"={{ $json.payment_confirmed === true }}\"\n}\n"
+      },
+      "id": "f3c2c8b5-376a-49da-9692-525b3ed16a31",
+      "name": "create_booking (Workflow)",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1232,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Cancel booking in YClients",
+        "method": "DELETE",
+        "url": "=https://api.yclients.com/api/v1/records/1700225/{{ $fromAI('record_id', '', 'number') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Token",
+              "value": "e9674ca457923f54022bdbf58814b3ea"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.yclients.v2+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1c99d1c6-0411-47d8-8470-ffbb5666e041",
+      "name": "cancel_booking (HTTP Tool)",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        592,
+        528
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SVgSLPO1tNd2Hh7p",
+          "name": "YClients Bearer Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Reschedule booking to new date/time",
+        "method": "POST",
+        "url": "=https://api.yclients.com/api/v1/records/1700225/{{ $fromAI('record_id', '', 'number') }}/datetime",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Token",
+              "value": "e9674ca457923f54022bdbf58814b3ea"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.yclients.v2+json"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"datetime\": \"{{ $fromAI('new_datetime', '', 'string') }}\",\n  \"staff_id\": \"{{ $fromAI('new_staff_id', $json.staff_id, 'number') }}\"\n}\n",
+        "options": {}
+      },
+      "id": "e4975fd6-1b8e-4b5e-a350-552768bc8440",
+      "name": "reschedule_booking (HTTP Tool)",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        528
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SVgSLPO1tNd2Hh7p",
+          "name": "YClients Bearer Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Check payment status in YUKassa",
+        "url": "=https://api.yookassa.ru/v3/payments/{{ $json.payment_id || $fromAI('payment_id', '', 'string') }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpBasicAuth",
+        "options": {}
+      },
+      "id": "a0fa58e5-1fa5-41d2-a6d2-f8b236c9e01d",
+      "name": "check_payment_status (YUKassa)",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        112,
+        448
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "TLCaEOGXqcdQWgXT",
+          "name": "Ykassa test"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "2fa53ad0-c179-4d5e-9191-e7cecf2e1687",
+      "name": "Telegram Send Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        944,
+        0
+      ],
+      "webhookId": "dfcbea66-01da-4531-baca-db20c9373573",
+      "credentials": {
+        "telegramApi": {
+          "id": "Sgyy43nn6cMvlqAp",
+          "name": "Pilates guru"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.instagram.com/v18.0/{{ $json.instagram_business_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_INSTAGRAM_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"recipient\": {\n    \"id\": \"{{ $json.ig_user_id }}\"\n  },\n  \"message\": {\n    \"text\": \"{{ $json.output }}\"\n  }\n}",
+        "options": {}
+      },
+      "id": "086b3c48-8619-47ef-95a0-42758d8da970",
+      "name": "WhatsApp Send Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1008,
+        160
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "yukassa-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "62781aa7-6bb2-49d1-b87a-6df929ec1ac8",
+      "name": "YUKassa Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        -176
+      ],
+      "webhookId": "yukassa-webhook-id"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "payment-success-check",
+              "leftValue": "={{ $json.event }}",
+              "rightValue": "payment.succeeded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dab0f397-c00b-44e4-8b21-2d105f704546",
+      "name": "Payment Confirmed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        192,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "ok",
+        "options": {}
+      },
+      "id": "190f3cf4-0640-4644-a741-ad9b52acb871",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        880,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🤖 MAIN CHATBOT WORKFLOW (PRODUCTION)\n\n**✅ FEATURES:**\n- Telegram + WhatsApp support\n- Memory Buffer (10 messages)\n- OpenAI GPT-4/3.5\n- 7 ready-to-use TOOLS\n- YClients integration\n- YUKassa payment gateway\n- Auto-booking after payment\n- Smart client detection\n- Rules enforcement\n\n**⚙️ REQUIRED CREDENTIALS:**\n1. Telegram Bot Token → Telegram Trigger\n2. OpenAI API Key → OpenAI Chat Model\n3. YClients Bearer + User Token → all YClients tools\n4. YUKassa Auth (Shop ID:Secret) → YUKassa tools\n5. WhatsApp/Instagram Token (optional)\n\n**🔗 REQUIRED SUB-WORKFLOWS:**\n- PILATES - Create Booking (paste ID in create_booking node)\n\n**📊 NODES MUST CONNECT:**\n1. Telegram Trigger → AI Agent\n2. WhatsApp Webhook → AI Agent\n3. YUKassa Webhook → if-payment-confirmed → create_booking\n4. AI Agent output → Telegram Send + WhatsApp Send\n5. Memory Buffer → AI Agent (ai_memory)\n6. OpenAI Chat Model → AI Agent (ai_languageModel)\n7. All TOOL nodes → AI Agent (ai_tool)\n\n**⚠️ CRITICAL:**\n- NEVER create booking before payment_confirmed = true\n- Memory Buffer uses chat_id as session\n- YUKassa webhook MUST trigger auto-booking\n- Company ID: 1658232 (verify!)\n- All credentials in n8n → NO hardcoding!",
+        "height": 960,
+        "width": 400,
+        "color": 2
+      },
+      "id": "667744e8-0d34-4d17-accb-13d287e8d040",
+      "name": "Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -992,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "mlnRgNm05Nz7gOuG",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/mlnRgNm05Nz7gOuG",
+          "cachedResultName": "PILATES - Create Booking"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        640,
+        -320
+      ],
+      "id": "7b7e9aa4-6afe-4d64-a277-996f281e096b",
+      "name": "Call 'PILATES - Create Booking'"
+    },
+    {
+      "parameters": {
+        "jsCode": "const message = $input.first().json.message || {};\nconst text = message.text || \"\";\n\n// Поиск номера телефона (10-11 цифр)\nconst phoneMatch = text.match(/(\\+?7|8)?\\s*\\(?\\d{3}\\)?\\s*\\d{3}[-\\s]?\\d{2}[-\\s]?\\d{2}/);\n\nlet extractedPhone = null;\nlet hasPhone = false;\n\nif (phoneMatch) {\n  let phone = phoneMatch[0].replace(/\\D/g, '');\n  \n  if (phone.length === 11 && phone.startsWith('8')) {\n    phone = '7' + phone.slice(1);\n  } else if (phone.length === 10) {\n    phone = '7' + phone;\n  }\n  \n  if (phone.length === 11 && phone.startsWith('7')) {\n    extractedPhone = phone;\n    hasPhone = true;\n  }\n}\n\nreturn [{\n  json: {\n    text,\n    sessionId: message.chat?.id?.toString() || \"\", // ← КРИТИЧНО для Memory!\n    chatId: message.chat?.id || \"\",\n    userId: message.from?.id || \"\",\n    username: message.from?.username || message.from?.first_name || \"User\",\n    message,\n    has_phone: hasPhone,\n    extracted_phone: extractedPhone\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        32
+      ],
+      "id": "db535a2e-89fc-45cb-a66e-b8c56d4e10a4",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "url": "https://api.yclients.com/api/v1/staff/1700225",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer 63wuz4d72utmufefxjdn, User e9674ca457923f54022bdbf58814b3ea"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.yclients.v2+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        240,
+        768
+      ],
+      "id": "f561c3a1-d1bd-4735-a2e9-c4dd596af6c8",
+      "name": "Get Staff List (test)",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "toolDescription": "Get list of available staff members",
+        "url": "https://api.yclients.com/api/v1/staff/1700225",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 63wuz4d72utmufefxjdn, User e9674ca457923f54022bdbf58814b3ea"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.yclients.v2+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        1072,
+        528
+      ],
+      "id": "cf3dd243-6ae9-412f-b9b9-b3860dcfadd0",
+      "name": "get_staff_list (HTTP Tool)"
+    },
+    {
+      "parameters": {
+        "url": "https://api.yclients.com/api/v1/staff/1679244",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "service_ids[]",
+              "value": "2485447"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer wuazhzc793x4wpabepum, User 7031fe558783de6eedac02728280b45c"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.yclients.v2+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        528,
+        768
+      ],
+      "id": "4754f80c-9ee2-497b-950e-850e126b1b92",
+      "name": "Test_book_staff",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "url": "https://api.yclients.com/api/v1/services/1700225",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer 63wuz4d72utmufefxjdn, User e9674ca457923f54022bdbf58814b3ea"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.yclients.v2+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -176,
+        528
+      ],
+      "id": "86764df5-6c0e-4876-a78d-c122d7b5e800",
+      "name": "HTTP Request",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Получаем данные от YooKassa webhook\nconst payment = $input.first().json;\nconst metadata = payment.object?.metadata || {};\n\n// Формируем данные для создания записи в YClients\nreturn {\n  json: {\n    phone: metadata.client_phone,\n    name: metadata.client_name || \"Клиент\",\n    email: metadata.client_email || \"\",\n    staffId: \"4899508\",\n    serviceId: metadata.service_id,\n    datetime: metadata.datetime,\n    chatId: metadata.chat_id,\n    paymentConfirmed: true\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        -320
+      ],
+      "id": "34337bef-b031-412b-961e-6b95e11d75ea",
+      "name": "Parse Payment Data"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory Buffer": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent - Марина",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Марина",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "find_client (HTTP Tool)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Марина",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_free_slots (HTTP Tool)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Марина",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "generate_payment_link (YUKassa)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Марина",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create_booking (Workflow)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Марина",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cancel_booking (HTTP Tool)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Марина",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "reschedule_booking (HTTP Tool)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Марина",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_payment_status (YUKassa)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Марина",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Марина": {
+      "main": [
+        [
+          {
+            "node": "Telegram Send Message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "WhatsApp Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YUKassa Webhook": {
+      "main": [
+        [
+          {
+            "node": "Payment Confirmed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payment Confirmed?": {
+      "main": [
+        [
+          {
+            "node": "Parse Payment Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'PILATES - Create Booking'": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Марина",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_staff_list (HTTP Tool)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Марина",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Staff List (test)": {
+      "main": [
+        [
+          {
+            "node": "Test_book_staff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Payment Data": {
+      "main": [
+        [
+          {
+            "node": "Call 'PILATES - Create Booking'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "04af87c3-b89e-4879-8e5a-bf87ced4d44a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c1d856b6d773342209b577b89b6c20d13602e904f7c693b2ce76a4ca9c734464"
+  },
+  "id": "JwboW592w3ur418o",
+  "tags": [
+    {
+      "updatedAt": "2025-12-06T22:53:09.762Z",
+      "createdAt": "2025-12-06T22:53:09.762Z",
+      "id": "Lmyp6JW9hH7zx0fE",
+      "name": "ai-agent"
+    },
+    {
+      "updatedAt": "2025-12-06T22:53:09.755Z",
+      "createdAt": "2025-12-06T22:53:09.755Z",
+      "id": "h7LH9zPO7PZK4Lff",
+      "name": "yukassa"
+    },
+    {
+      "updatedAt": "2025-12-06T22:53:09.753Z",
+      "createdAt": "2025-12-06T22:53:09.753Z",
+      "id": "mLzdlNSaVqPVFrvo",
+      "name": "telegram"
+    },
+    {
+      "updatedAt": "2025-12-06T21:52:26.849Z",
+      "createdAt": "2025-12-06T21:52:26.849Z",
+      "id": "C4JE0MJVJs01aCCi",
+      "name": "production"
+    },
+    {
+      "updatedAt": "2025-12-05T20:59:59.489Z",
+      "createdAt": "2025-12-05T20:59:59.489Z",
+      "id": "aV2oogyEiHEC1FdP",
+      "name": "pilates-guru"
+    },
+    {
+      "updatedAt": "2025-12-05T00:08:59.351Z",
+      "createdAt": "2025-12-05T00:08:59.351Z",
+      "id": "kpX8tMSqZ5A7oDMY",
+      "name": "yclients"
+    }
+  ]
+}

@@ -180,10 +180,6 @@
       ],
       "notesInFlow": false,
       "credentials": {
-        "httpBasicAuth": {
-          "id": "TLCaEOGXqcdQWgXT",
-          "name": "Ykassa test"
-        },
         "httpHeaderAuth": {
           "id": "SVgSLPO1tNd2Hh7p",
           "name": "YClients Bearer Token"
