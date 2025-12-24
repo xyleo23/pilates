@@ -138,7 +138,7 @@
     },
     {
       "parameters": {
-        "toolDescription": "Get available time slots for booking with staff member Boris.\n- date (required): YYYY-MM-DD format (example: \"2025-12-25\")\n- staffId: 4899508 (Boris - главный тренер)\n- serviceId: taken from selected service\nReturns: list of available time slots with datetime and staff_id\nExample: get_free_slots(date=\"2025-12-25\", serviceId=\"25752078\")\n",
+        "toolDescription": "Get available time slots for booking with staff member Boris.\nREQUIRED PARAMETERS:\n- date (required): YYYY-MM-DD format (example: \"2025-12-25\")\n- service_id (required): ID услуги из списка (25752078, 25752072, 25752099, 25752087, 25752093, 25752114, 25752108, 25752120)\nstaff_id: 4899508 (Boris) - уже встроен\nReturns: list of available time slots with datetime\nExample: get_free_slots(date=\"2025-12-25\", service_id=\"25752078\")\n",
         "url": "=https://api.yclients.com/api/v1/book_times/1700225/4899508/{{ $fromAI('date', '2025-12-25', 'string') }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
@@ -147,7 +147,7 @@
           "parameters": [
             {
               "name": "service_ids[]",
-              "value": "26105801"
+              "value": "={{ $fromAI('service_id', '25752078', 'string') }}"
             }
           ]
         },
@@ -209,7 +209,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"amount\": {\n    \"value\": \"{{ $fromAI('amount', '1800.00', 'string') }}\",\n    \"currency\": \"RUB\"\n  },\n  \"confirmation\": {\n    \"type\": \"redirect\",\n    \"return_url\": \"https://t.me/pilates_guru_bot\"\n  },\n  \"capture\": true,\n  \"description\": \"{{ $fromAI('description', '', 'string') }}\",\n  \"metadata\": {\n    \"client_phone\": \"{{ $fromAI('client_phone', '', 'string') }}\",\n    \"service_id\": \"{{ $fromAI('service_id', '', 'string') }}\",\n    \"staff_id\": \"4899508\",\n    \"datetime\": \"{{ $fromAI('datetime', '', 'string') }}\"\n  }\n}\n",
+        "jsonBody": "={\n  \"amount\": {\n    \"value\": \"{{ $fromAI('amount', '1800.00', 'string') }}\",\n    \"currency\": \"RUB\"\n  },\n  \"confirmation\": {\n    \"type\": \"redirect\",\n    \"return_url\": \"https://t.me/pilates_guru_bot\"\n  },\n  \"capture\": true,\n  \"description\": \"{{ $fromAI('description', '', 'string') }}\",\n  \"metadata\": {\n    \"client_phone\": \"{{ $fromAI('client_phone', '', 'string') }}\",\n    \"service_id\": \"{{ $fromAI('service_id', '', 'string') }}\",\n    \"staff_id\": \"4899508\",\n    \"datetime\": \"{{ $fromAI('datetime', '', 'string') }}\",\n    \"chat_id\": \"{{ $json.chatId }}\"\n  }\n}\n",
         "options": {}
       },
       "id": "44b2b704-0723-45c8-913e-e14a4a9ad599",
@@ -639,7 +639,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Получаем данные от YooKassa webhook\nconst payment = $input.first().json;\nconst metadata = payment.object?.metadata || {};\n\n// Формируем данные для создания записи в YClients\nreturn {\n  json: {\n    phone: metadata.client_phone,\n    name: metadata.client_name || \"Клиент\",\n    email: metadata.client_email || \"\",\n    staffId: \"4899508\",\n    serviceId: metadata.service_id,\n    datetime: metadata.datetime,\n    paymentConfirmed: true\n  }\n};"
+        "jsCode": "// Получаем данные от YooKassa webhook\nconst payment = $input.first().json;\nconst metadata = payment.object?.metadata || {};\n\n// Формируем данные для создания записи в YClients\nreturn {\n  json: {\n    phone: metadata.client_phone,\n    name: metadata.client_name || \"Клиент\",\n    email: metadata.client_email || \"\",\n    staffId: \"4899508\",\n    serviceId: metadata.service_id,\n    datetime: metadata.datetime,\n    chatId: metadata.chat_id,\n    paymentConfirmed: true\n  }\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
