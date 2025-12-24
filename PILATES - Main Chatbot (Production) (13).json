@@ -116,6 +116,10 @@
             {
               "name": "Accept",
               "value": "application/vnd.yclients.v2+json"
+            },
+            {
+              "name": "User-Token",
+              "value": "e9674ca457923f54022bdbf58814b3ea"
             }
           ]
         },
