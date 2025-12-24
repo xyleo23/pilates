@@ -139,7 +139,7 @@
     {
       "parameters": {
         "toolDescription": "Get available time slots for booking with staff member Boris.\n- date (required): YYYY-MM-DD format (example: \"2025-12-25\")\n- staffId: 4899508 (Boris - главный тренер)\n- serviceId: taken from selected service\nReturns: list of available time slots with datetime and staff_id\nExample: get_free_slots(date=\"2025-12-25\", serviceId=\"25752078\")\n",
-        "url": "=https://api.yclients.com/api/v1/book_times/1700225/4899508/{{ $fromAI('date', '2025-12-25', 'string') }}",
+        "url": "=https://api.yclients.com/api/v1/book_times/1700225/{{ $fromAI('staff_id', '4899508', 'string') }}/{{ $fromAI('date', '2025-12-25', 'string') }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
@@ -147,7 +147,7 @@
           "parameters": [
             {
               "name": "service_ids[]",
-              "value": "26105801"
+              "value": "={{ $fromAI('service_id', '', 'string') }}"
             }
           ]
         },
@@ -209,7 +209,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"amount\": {\n    \"value\": \"{{ $fromAI('amount', '1800.00', 'string') }}\",\n    \"currency\": \"RUB\"\n  },\n  \"confirmation\": {\n    \"type\": \"redirect\",\n    \"return_url\": \"https://t.me/pilates_guru_bot\"\n  },\n  \"capture\": true,\n  \"description\": \"{{ $fromAI('description', '', 'string') }}\",\n  \"metadata\": {\n    \"client_phone\": \"{{ $fromAI('client_phone', '', 'string') }}\",\n    \"service_id\": \"{{ $fromAI('service_id', '', 'string') }}\",\n    \"staff_id\": \"4899508\",\n    \"datetime\": \"{{ $fromAI('datetime', '', 'string') }}\"\n  }\n}\n",
+        "jsonBody": "={\n  \"amount\": {\n    \"value\": \"{{ parseFloat($fromAI('amount', '1800.00', 'string')).toFixed(2) }}\",\n    \"currency\": \"RUB\"\n  },\n  \"confirmation\": {\n    \"type\": \"redirect\",\n    \"return_url\": \"https://t.me/pilates_guru_bot\"\n  },\n  \"capture\": true,\n  \"description\": \"{{ $fromAI('description', '', 'string') }}\",\n  \"metadata\": {\n    \"client_phone\": \"{{ $fromAI('client_phone', '', 'string') }}\",\n    \"service_id\": \"{{ $fromAI('service_id', '', 'string') }}\",\n    \"staff_id\": \"{{ $fromAI('staff_id', '4899508', 'string') }}\",\n    \"datetime\": \"{{ $fromAI('datetime', '', 'string') }}\"\n  }\n}\n",
         "options": {}
       },
       "id": "44b2b704-0723-45c8-913e-e14a4a9ad599",
