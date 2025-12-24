@@ -189,7 +189,7 @@
     },
     {
       "parameters": {
-        "toolDescription": "Этот инструмент создаёт платёж в ЮKassa.\nВозвращает поле data.confirmation.confirmation_url (URL оплаты).\nПосле вызова инструмента ты должен написать пользователю:\n\"Оплатите занятие по ссылке: <URL>. После оплаты запись создастся автоматически.\"\nВместо <URL> всегда подставляй confirmation.confirmation_url из результата инструмента.\nНикогда не используй https://payment.url или другие заглушки.\n",
+        "toolDescription": "Этот инструмент создаёт платёж в ЮKassa.\nВ ответе YooKassa ссылка на оплату лежит в поле confirmation.confirmation_url.\nПосле вызова инструмента ты должен написать пользователю:\n\"Оплатите занятие по ссылке: <URL>. После оплаты запись создастся автоматически.\"\nВместо <URL> всегда подставляй confirmation.confirmation_url из результата инструмента.\nНикогда не используй https://payment.url или другие заглушки.\n",
         "method": "POST",
         "url": "https://api.yookassa.ru/v3/payments",
         "authentication": "genericCredentialType",
@@ -209,7 +209,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"amount\": {\n    \"value\": \"{{ $fromAI('amount', '1800.00', 'string') }}\",\n    \"currency\": \"RUB\"\n  },\n  \"confirmation\": {\n    \"type\": \"redirect\",\n    \"return_url\": \"https://t.me/pilates_guru_bot\"\n  },\n  \"capture\": true,\n  \"description\": \"{{ $fromAI('description', '', 'string') }}\",\n  \"metadata\": {\n    \"client_phone\": \"{{ $fromAI('client_phone', '', 'string') }}\",\n    \"service_id\": \"{{ $fromAI('service_id', '', 'string') }}\",\n    \"staff_id\": \"4899508\",\n    \"datetime\": \"{{ $fromAI('datetime', '', 'string') }}\"\n  }\n}\n",
+        "jsonBody": "={{ {\n  amount: {\n    value: $fromAI('amount', '1800.00', 'string'),\n    currency: 'RUB'\n  },\n  confirmation: {\n    type: 'redirect',\n    return_url: 'https://t.me/pilates_guru_bot'\n  },\n  capture: true,\n  description: $fromAI('description', '', 'string'),\n  metadata: {\n    client_phone: $fromAI('client_phone', '', 'string'),\n    service_id: $fromAI('service_id', '', 'string'),\n    staff_id: '4899508',\n    datetime: $fromAI('datetime', '', 'string')\n  }\n} }}",
         "options": {}
       },
       "id": "44b2b704-0723-45c8-913e-e14a4a9ad599",
@@ -326,7 +326,7 @@
     {
       "parameters": {
         "toolDescription": "Check payment status in YUKassa",
-        "url": "=https://api.yookassa.ru/v3/payments/{{ $json.payment_id || $fromAI('payment_id', '', 'string') }}",
+        "url": "={{ 'https://api.yookassa.ru/v3/payments/' + ($json.payment_id || $fromAI('payment_id', '', 'string')) }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpBasicAuth",
         "options": {}
